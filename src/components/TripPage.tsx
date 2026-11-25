@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, sortItems, type Item } from '../db'
+import { db, remapDay, sortItems, updateTrip, type Item, type NewTrip } from '../db'
 import { formatDay, formatRange, listDays } from '../dates'
 import { DaySection } from './DaySection'
 import type { DayOption } from './ItemForm'
+import { TripForm } from './TripForm'
 
 export function TripPage({ id }: { id: string }) {
+  const [editing, setEditing] = useState(false)
   // null = no such trip; undefined = still loading.
   const trip = useLiveQuery(async () => (await db.trips.get(id)) ?? null, [id])
   const items = useLiveQuery(() => db.items.where('tripId').equals(id).toArray(), [id])
@@ -31,17 +34,53 @@ export function TripPage({ id }: { id: string }) {
   const byDay = new Map<string, Item[]>([['', []], ...days.map((d) => [d, []] as [string, Item[]])])
   for (const item of items) (byDay.get(item.day) ?? byDay.get('')!).push(item)
 
+  /** Warns when new dates would push planned stops off their day and into Ideas. */
+  function datesNote(next: NewTrip): string | null {
+    const nextDays = listDays(next.startDate, next.endDate)
+    const bumped = items!.filter((i) => days.includes(i.day) && !remapDay(i.day, days, nextDays)).length
+    if (!bumped) return null
+    return `${bumped === 1 ? '1 stop is' : `${bumped} stops are`} on days this trip will no longer have, so ${
+      bumped === 1 ? 'it' : 'they'
+    } will move to Ideas.`
+  }
+
   return (
     <>
       <nav className="crumbs">
         <a href="#/">← All trips</a>
       </nav>
-      <section className="trip-head">
-        <h1>{trip.name}</h1>
-        <p className="muted">
-          {[trip.destination, formatRange(trip.startDate, trip.endDate)].filter(Boolean).join(' · ')}
-        </p>
-      </section>
+      {editing ? (
+        <div className="trip-head">
+          <TripForm
+            heading="Edit trip"
+            initial={{ name: trip.name, destination: trip.destination, startDate: trip.startDate, endDate: trip.endDate }}
+            submitLabel="Save changes"
+            note={datesNote}
+            onSubmit={async (next) => {
+              await updateTrip(trip, next)
+              setEditing(false)
+            }}
+            onCancel={() => setEditing(false)}
+          />
+          {days.length > 0 && (
+            <p className="muted small-print">
+              Changing the dates keeps each stop on its day number, so Day 1 plans stay on Day 1.
+            </p>
+          )}
+        </div>
+      ) : (
+        <section className="trip-head">
+          <div className="trip-title">
+            <h1>{trip.name}</h1>
+            <button className="ghost small" onClick={() => setEditing(true)}>
+              Edit trip
+            </button>
+          </div>
+          <p className="muted">
+            {[trip.destination, formatRange(trip.startDate, trip.endDate)].filter(Boolean).join(' · ')}
+          </p>
+        </section>
+      )}
 
       {days.length === 0 && (
         <p className="hint">Add start and end dates to this trip to plan it day by day. Until then, collect ideas below.</p>

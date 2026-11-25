@@ -96,6 +96,10 @@ input, select, textarea {
 .crumbs a { text-decoration: none; }
 .trip-head { margin: 12px 0 24px; }
 .trip-head h1 { overflow-wrap: anywhere; }
+.trip-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.trip-title button { flex-shrink: 0; margin-top: 4px; }
+.note { margin: 0; font-size: 14px; color: var(--sun); }
+.small-print { font-size: 13px; margin: 8px 2px 0; }
 .trip-head p { margin: 6px 0 0; }
 .muted { color: var(--muted); }
 .hint { background: var(--card); border: 1px dashed var(--line); border-radius: 12px; padding: 12px 14px; color: var(--muted); font-size: 14px; }

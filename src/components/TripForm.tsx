@@ -1,10 +1,19 @@
 import { useState, type FormEvent } from 'react'
-import { createTrip, validateTrip, type NewTrip } from '../db'
+import { validateTrip, type NewTrip } from '../db'
 
-const empty: NewTrip = { name: '', destination: '', startDate: '', endDate: '' }
+interface Props {
+  heading: string
+  initial: NewTrip
+  submitLabel: string
+  onSubmit: (trip: NewTrip) => Promise<void>
+  onCancel: () => void
+  /** Optional heads-up shown under the dates, e.g. stops that will move to Ideas. */
+  note?: (trip: NewTrip) => string | null
+}
 
-export function NewTripForm({ onDone }: { onDone: () => void }) {
-  const [trip, setTrip] = useState<NewTrip>(empty)
+/** Used both to create a trip and to edit one. */
+export function TripForm({ heading, initial, submitLabel, onSubmit, onCancel, note }: Props) {
+  const [trip, setTrip] = useState<NewTrip>(initial)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -18,19 +27,18 @@ export function NewTripForm({ onDone }: { onDone: () => void }) {
     if (problem) return
     setSaving(true)
     try {
-      await createTrip(trip)
-      setTrip(empty)
-      onDone()
+      await onSubmit(trip)
     } catch {
       setError("Couldn't save the trip on this device. Check that storage isn't full or blocked.")
-    } finally {
       setSaving(false)
     }
   }
 
+  const heads = note?.(trip)
+
   return (
     <form className="card new-trip" onSubmit={submit} noValidate>
-      <h2>New trip</h2>
+      <h2>{heading}</h2>
       <label>
         <span>Trip name</span>
         <input value={trip.name} onChange={set('name')} placeholder="Summer in Lisbon" autoFocus required />
@@ -49,17 +57,18 @@ export function NewTripForm({ onDone }: { onDone: () => void }) {
           <input type="date" value={trip.endDate} min={trip.startDate || undefined} onChange={set('endDate')} />
         </label>
       </div>
+      {heads && <p className="note">{heads}</p>}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       <div className="actions">
-        <button type="button" className="ghost" onClick={onDone}>
+        <button type="button" className="ghost" onClick={onCancel}>
           Cancel
         </button>
         <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Create trip'}
+          {saving ? 'Saving…' : submitLabel}
         </button>
       </div>
     </form>

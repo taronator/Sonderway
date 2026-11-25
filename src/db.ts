@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { listDays } from './dates'
 
 export interface Trip {
   id: string
@@ -67,6 +68,37 @@ export async function createTrip(input: NewTrip): Promise<Trip> {
   }
   await db.trips.add(trip)
   return trip
+}
+
+/**
+ * Where a stop lands when the trip's dates change: it keeps its day number
+ * (Day 2 stays Day 2, on the new date). Stops on days the trip no longer has go to Ideas ('').
+ */
+export function remapDay(day: string, oldDays: string[], newDays: string[]): string {
+  if (!day) return ''
+  const index = oldDays.indexOf(day)
+  return index >= 0 && index < newDays.length ? newDays[index] : ''
+}
+
+/** Saves new trip details and moves its stops to match the new dates. */
+export function updateTrip(trip: Trip, input: NewTrip) {
+  const now = Date.now()
+  const oldDays = listDays(trip.startDate, trip.endDate)
+  const newDays = listDays(input.startDate, input.endDate)
+  return db.transaction('rw', db.trips, db.items, async () => {
+    await db.trips.update(trip.id, {
+      name: input.name.trim(),
+      destination: input.destination.trim(),
+      startDate: input.startDate,
+      endDate: input.endDate,
+      updatedAt: now,
+    })
+    const items = await db.items.where('tripId').equals(trip.id).toArray()
+    for (const item of items) {
+      const day = remapDay(item.day, oldDays, newDays)
+      if (day !== item.day) await db.items.update(item.id, { day, updatedAt: now })
+    }
+  })
 }
 
 /** Deletes the trip and everything planned in it. */

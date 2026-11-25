@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db'
-import { NewTripForm } from './NewTripForm'
+import { createTrip, db } from '../db'
+import { TripForm } from './TripForm'
 import { TripCard } from './TripCard'
 
 export function TripList() {
@@ -23,7 +23,18 @@ export function TripList() {
         {!creating && <button onClick={() => setCreating(true)}>+ New trip</button>}
       </section>
 
-      {creating && <NewTripForm onDone={() => setCreating(false)} />}
+      {creating && (
+        <TripForm
+          heading="New trip"
+          initial={{ name: '', destination: '', startDate: '', endDate: '' }}
+          submitLabel="Create trip"
+          onSubmit={async (trip) => {
+            await createTrip(trip)
+            setCreating(false)
+          }}
+          onCancel={() => setCreating(false)}
+        />
+      )}
 
       {trips === undefined ? null : trips.length === 0 ? (
         !creating && (
