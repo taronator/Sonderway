@@ -13,7 +13,7 @@ export default function App() {
   }, [route.page])
 
   return (
-    <div className="shell">
+    <div className={route.page === 'trip' ? 'shell wide' : 'shell'}>
       <header className="top">
         <a className="brand" href="#/">
           <img src="/icon.svg" alt="" width={32} height={32} />

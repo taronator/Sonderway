@@ -142,6 +142,74 @@ input, select, textarea {
 .title-row { grid-template-columns: 1fr 130px; }
 textarea { resize: vertical; }
 
+/* Trip page: plan beside the map on wide screens, map above the plan on phones */
+.shell.wide { max-width: 1440px; }
+.trip-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "map" "days"; }
+.plan-head { grid-area: head; }
+.map-col { grid-area: map; height: 300px; margin: 0 0 24px; }
+.plan-days { grid-area: days; }
+.trip-layout.map-hidden .map-col { display: none; }
+.map-toggle { margin-top: 12px; }
+
+@media (min-width: 960px) {
+  .trip-layout {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-areas: "head map" "days map";
+    grid-template-rows: auto 1fr;
+    column-gap: 32px;
+  }
+  .map-col { position: sticky; top: 16px; align-self: start; height: calc(100vh - 32px); margin: 16px 0; }
+  .trip-layout.map-hidden .map-col { display: block; }
+  .map-toggle { display: none; }
+}
+
+.map-box {
+  position: relative; height: 100%; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--card);
+}
+/* Sized with width/height, since MapLibre's stylesheet sets .maplibregl-map to position: relative. */
+.map-box .map { width: 100%; height: 100%; }
+.map-loading { display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+.map-note {
+  position: absolute; left: 10px; right: 56px; bottom: 10px; margin: 0; width: fit-content;
+  background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 10px; font-size: 13px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+
+/* Numbered pins, on the map and next to stops in the plan */
+.pin, .stop-pin {
+  width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  border: 2px solid #fff; color: #fff; font: 700 13px/1 var(--sans);
+  display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.pin.selected { width: 36px; height: 36px; font-size: 15px; z-index: 2; box-shadow: 0 0 0 3px var(--sun), 0 2px 6px rgb(0 0 0 / 0.4); }
+.stop-pin { flex-shrink: 0; margin-top: 1px; }
+.maplibregl-popup-content { color: #1d2a29; font: 600 14px var(--sans); padding: 6px 10px; border-radius: 8px; }
+
+.day-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; align-self: center; }
+.stop.selected { border-color: var(--sun); box-shadow: 0 0 0 1px var(--sun); }
+.stop-pin + .stop-body { cursor: pointer; }
+.stop-addr { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+
+/* Place search inside the stop form */
+.title-row { align-items: start; }
+.place-field { display: grid; gap: 6px; min-width: 0; }
+.suggestions {
+  list-style: none; margin: 0; padding: 4px; max-height: 260px; overflow: auto;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+}
+.suggestions li { display: grid; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.suggestions li:hover, .suggestions li.active { background: var(--card); box-shadow: inset 0 0 0 1px var(--accent); }
+.s-name { font-weight: 600; }
+.s-addr { font-size: 13px; color: var(--muted); }
+.place-status { margin: 0; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pinned { color: var(--ink); }
+button.link {
+  background: none; border: 0; padding: 0; color: var(--accent);
+  font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
+}
+
 @media (max-width: 480px) {
   h1 { font-size: 28px; }
   .row { grid-template-columns: 1fr; }

@@ -8,6 +8,10 @@ export interface Trip {
   /** ISO date (YYYY-MM-DD), or empty when not decided yet. */
   startDate: string
   endDate: string
+  /** Map center for the destination as [lng, lat], looked up once and kept for offline use. */
+  center?: [number, number]
+  /** The destination text `center` was looked up for; a mismatch means look it up again. */
+  centerFor?: string
   createdAt: number
   updatedAt: number
 }
@@ -35,11 +39,19 @@ export interface Item {
   title: string
   kind: ItemKind
   notes: string
+  /** Map pin, set when the stop was picked from place search. */
+  lat?: number
+  lng?: number
+  /** Street / city line shown under the stop's name. */
+  address?: string
   createdAt: number
   updatedAt: number
 }
 
-export type ItemInput = Pick<Item, 'day' | 'time' | 'title' | 'kind' | 'notes'>
+export type ItemInput = Pick<Item, 'day' | 'time' | 'title' | 'kind' | 'notes' | 'lat' | 'lng' | 'address'>
+
+export const hasPin = (i: Pick<Item, 'lat' | 'lng'>): i is { lat: number; lng: number } =>
+  typeof i.lat === 'number' && typeof i.lng === 'number'
 
 /** Everything lives in IndexedDB on the device, so it works with no connection. */
 export const db = new Dexie('sonderway') as Dexie & {
@@ -152,8 +164,18 @@ export function deleteItem(item: Item) {
   })
 }
 
+/** Trims text and makes sure a removed pin clears lat, lng and address together. */
 function clean(input: ItemInput): ItemInput {
-  return { ...input, title: input.title.trim(), notes: input.notes.trim() }
+  const pinned = hasPin(input)
+  return {
+    ...input,
+    title: input.title.trim(),
+    notes: input.notes.trim(),
+    // undefined tells Dexie to delete the field on update.
+    lat: pinned ? input.lat : undefined,
+    lng: pinned ? input.lng : undefined,
+    address: pinned ? input.address : undefined,
+  }
 }
 
 /** Timed stops first in time order, then untimed ones in the order they were added. */

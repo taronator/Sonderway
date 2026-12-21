@@ -4,6 +4,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // MapLibre is ~1 MB on its own; it's already split out and only loads on the trip page.
+  build: { chunkSizeWarningLimit: 1200 },
   plugins: [
     react(),
     // Caches the app shell with a service worker so Sonderway opens with no connection.
@@ -19,6 +21,23 @@ export default defineConfig({
         display: 'standalone',
         start_url: '/',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+      },
+      workbox: {
+        // The map library and its worker are over Workbox's 2 MB default; precache them so maps load offline.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        globPatterns: ['**/*.{js,mjs,css,html,svg}'],
+        runtimeCaching: [
+          {
+            // Map style, tiles, fonts and icons from OpenFreeMap: keep what's been viewed so it shows offline.
+            urlPattern: ({ url }) => url.hostname === 'tiles.openfreemap.org',
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'map-tiles',
+              expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
     }),
   ],
