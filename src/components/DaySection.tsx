@@ -48,7 +48,9 @@ interface Props {
   onSelect: (id: string) => void
 }
 
-const isPhone = () => window.matchMedia?.('(pointer: coarse)').matches ?? false
+/** Phones get the Naver Map app link (it only opens where the app is installed). */
+const isPhone = () =>
+  /iPhone|iPad|Android/i.test(navigator.userAgent) || (window.matchMedia?.('(pointer: coarse)').matches ?? false)
 
 export function DaySection(props: Props) {
   const { tripId, day, heading, subheading, color, items, dayOptions, pins, legs, near, selectedId, onSelect } = props

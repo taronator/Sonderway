@@ -15,6 +15,21 @@ Wanderlog but improved: a trip planner that keeps working when the signal drops.
   Map areas you've viewed are cached for offline use.
 - Everything is saved on the device in IndexedDB, so it works with no connection.
 - Installable app (PWA) with a service worker that caches the app, so it opens offline after the first visit.
+- Plan the route, not just the list:
+  - Reorder stops with ↑ ↓. A stop with a time slots in where its time fits; a ⚠ marks a time
+    that's earlier than a stop above it.
+  - Between each pair of pinned stops: how long it takes and how far, walking for short hops
+    (under 1 km) and by the trip's mode (transit, walk or drive) for longer ones. Walking and
+    driving use real street routes from OpenStreetMap (FOSSGIS OSRM), saved on the device so they
+    show offline; transit is an estimate. Each day shows its total travel time.
+  - **Optimize route** reorders a day to cut travel: the first stop stays first (your hotel), and
+    a stay at the end stays last. You see the new order and the distance saved before applying it.
+  - **Directions** on each hop opens Naver Map (phones) or KakaoMap in Korea, where Google Maps
+    can't do walking or driving directions, and Google Maps elsewhere.
+- **Save map offline** downloads the map around a trip's stops so it works with no signal
+  (in the installed app; dev mode has no service worker).
+- **Export trip** / **Back up all trips** save a .json file; **Import a backup** restores it.
+  Importing a trip that's already on the device replaces it rather than duplicating it.
 
 ## Run it
 
@@ -42,6 +57,9 @@ and place search from [Photon](https://photon.komoot.io). None of them need an A
 - `src/components/TripPage.tsx`, `DaySection.tsx`, `ItemForm.tsx`: the day-by-day plan
 - `src/components/TripMap.tsx`, `PlaceField.tsx`, `src/geocode.ts`: the map and place search
 - `src/dates.ts`: date and time formatting
+- `src/routing.ts`: travel times, street routes (cached), the day optimizer, directions links
+- `src/backup.ts`: export / import
+- `src/offlineMap.ts`, `src/components/SaveMapOffline.tsx`: saving map tiles for offline use
 
 ## Next up
 
