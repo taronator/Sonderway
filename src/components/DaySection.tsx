@@ -54,7 +54,7 @@ export function DaySection(props: Props) {
   const { tripId, day, heading, subheading, color, items, dayOptions, pins, legs, near, selectedId, onSelect } = props
   const [adding, setAdding] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [preview, setPreview] = useState<OptimizeResult<Item> | null>(null)
+  const [optimized, setPreview] = useState<(OptimizeResult<Item> & { forKey: string }) | null>(null)
 
   const dayLegs = items.map((i) => legs.get(i.id)).filter((l): l is Leg => !!l)
   const travel = dayLegs.reduce((t, l) => ({ d: t.d + l.distance, s: t.s + l.duration, est: t.est || l.estimated }), {
@@ -64,16 +64,16 @@ export function DaySection(props: Props) {
   })
   const pinnedCount = items.filter(hasPin).length
 
-  // Throw away a stale preview if the day changes underneath it.
+  // A preview only counts for the day as it was when it was made; any change makes it stale.
   const itemsKey = items.map((i) => `${i.id}:${i.order}:${i.lat},${i.lng}`).join('|')
-  useEffect(() => setPreview(null), [itemsKey])
+  const preview = optimized?.forKey === itemsKey ? optimized : null
 
   function optimize() {
     const first = items.find(hasPin)
     const last = [...items].reverse().find(hasPin)
     // Ending at a place to stay (back at the hotel) keeps it last; otherwise the last stop can move.
     const keepLast = !!last && last !== first && last.kind === 'stay'
-    setPreview(optimizeDay(items, { keepLast }))
+    setPreview({ ...optimizeDay(items, { keepLast }), forKey: itemsKey })
   }
 
   const previewIds = useMemo(() => preview?.order.map((i) => i.id).join('|'), [preview])
