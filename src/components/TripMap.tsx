@@ -4,13 +4,11 @@ import type { GeoJSONSource } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { LngLat } from '../geocode'
+import { STYLE_URL } from '../mapStyle'
 import { useOnline } from '../useOnline'
 
 // Point MapLibre at its worker file explicitly so it loads the same way in dev and in the built app.
 setWorkerUrl(workerUrl)
-
-/** Free OpenStreetMap-based map style from OpenFreeMap; no API key needed. */
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 
 export interface MapPoint {
   id: string
@@ -22,10 +20,12 @@ export interface MapPoint {
   title: string
 }
 
-/** A line through one day's stops, in visiting order. */
+/** A line between stops, in visiting order. */
 export interface MapRoute {
   color: string
   coords: LngLat[]
+  /** Dashed = a straight guide line (no street route known, or a transit hop); solid = the real street route. */
+  dashed: boolean
 }
 
 interface Props {
@@ -63,11 +63,20 @@ export default function TripMap({ points, routes, selectedId, onSelect, center }
     map.on('load', () => {
       map.addSource('routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       map.addLayer({
-        id: 'routes',
+        id: 'routes-dashed',
         type: 'line',
         source: 'routes',
+        filter: ['==', ['get', 'dashed'], true],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.85, 'line-dasharray': [1.5, 1.5] },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.8, 'line-dasharray': [1.5, 1.5] },
+      })
+      map.addLayer({
+        id: 'routes-solid',
+        type: 'line',
+        source: 'routes',
+        filter: ['==', ['get', 'dashed'], false],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': 0.85 },
       })
       setLoaded(true)
     })
@@ -124,7 +133,7 @@ export default function TripMap({ points, routes, selectedId, onSelect, center }
       type: 'FeatureCollection',
       features: routes.map((r) => ({
         type: 'Feature',
-        properties: { color: r.color },
+        properties: { color: r.color, dashed: r.dashed },
         geometry: { type: 'LineString', coordinates: r.coords },
       })),
     })
