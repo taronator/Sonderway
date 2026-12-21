@@ -220,15 +220,18 @@ export function directionsLinks(a: Spot, b: Spot, mode: LegMode, isPhone: boolea
   const links: DirectionsLink[] = []
   if (inKorea(a) && inKorea(b)) {
     if (isPhone) {
-      const q = new URLSearchParams({
-        slat: String(a.lat),
-        slng: String(a.lng),
+      // Naver expects %20 for spaces, not the + that URLSearchParams writes.
+      const q = Object.entries({
+        slat: a.lat,
+        slng: a.lng,
         sname: a.name ?? 'Start',
-        dlat: String(b.lat),
-        dlng: String(b.lng),
+        dlat: b.lat,
+        dlng: b.lng,
         dname: b.name ?? 'Destination',
         appname: 'app.sonderway',
       })
+        .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+        .join('&')
       links.push({ label: 'Naver Map', href: `nmap://route/${NAVER_MODE[mode]}?${q}` })
     }
     links.push({
