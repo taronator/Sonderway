@@ -1,12 +1,27 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, hasPin, remapDay, sortItems, updateTrip, type Item, type NewTrip, type Trip } from '../db'
+import { exportTrips } from '../backup'
+import {
+  db,
+  hasPin,
+  remapDay,
+  setTravelMode,
+  sortItems,
+  updateTrip,
+  type CachedRoute,
+  type Item,
+  type NewTrip,
+  type Trip,
+  type TravelMode,
+} from '../db'
 import { formatDay, formatRange, listDays } from '../dates'
 import { searchPlaces, type LngLat } from '../geocode'
 import { dayColor, IDEAS_COLOR } from '../mapColors'
+import { estimateLeg, fetchRoutes, legMode, routeKey, type LegMode, type Spot } from '../routing'
 import { useOnline } from '../useOnline'
-import { DaySection, type PinLabels } from './DaySection'
+import { DaySection, type Leg, type PinLabels } from './DaySection'
 import type { DayOption } from './ItemForm'
+import { SaveMapOffline } from './SaveMapOffline'
 import type { MapPoint, MapRoute } from './TripMap'
 import { TripForm } from './TripForm'
 
@@ -20,6 +35,23 @@ interface Section {
   color: string
   items: Item[]
 }
+
+/** One hop between two pinned stops on the same day. */
+interface Hop {
+  /** The stop the hop arrives at; the leg is shown just above it. */
+  toId: string
+  a: Spot
+  b: Spot
+  mode: LegMode
+  key: string | null
+  color: string
+}
+
+const MODES: { value: TravelMode; label: string }[] = [
+  { value: 'transit', label: '🚇 Transit' },
+  { value: 'walk', label: '🚶 Walk' },
+  { value: 'drive', label: '🚗 Drive' },
+]
 
 export function TripPage({ id }: { id: string }) {
   const [editing, setEditing] = useState(false)
@@ -35,6 +67,28 @@ export function TripPage({ id }: { id: string }) {
 
   const plan = useMemo(() => (trip && items ? buildPlan(trip, items) : null), [trip, items])
 
+  // Street routes already on the device, keyed like routeKey().
+  const routeKeys = useMemo(() => plan?.hops.map((h) => h.key).filter((k): k is string => !!k) ?? [], [plan])
+  const cached = useLiveQuery(
+    async () => {
+      const found = await db.routes.bulkGet(routeKeys)
+      return new Map(found.filter((r): r is CachedRoute => !!r).map((r) => [r.key, r]))
+    },
+    [routeKeys.join('|')],
+  )
+
+  // While online, look up street routes we don't have yet (kept for offline afterwards).
+  const missing = plan && cached ? plan.hops.filter((h) => h.key && !cached.has(h.key)) : []
+  const missingKey = missing.map((h) => h.key).join('|')
+  useEffect(() => {
+    if (!online || !missingKey) return
+    void fetchRoutes(missing)
+    // missingKey captures exactly when there's something new to fetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, missingKey])
+
+  const { legs, routes } = useMemo(() => buildLegs(plan?.hops ?? [], cached), [plan, cached])
+
   if (trip === null) {
     return (
       <div className="empty" style={{ marginTop: 32 }}>
@@ -47,7 +101,8 @@ export function TripPage({ id }: { id: string }) {
   }
   if (!trip || !items || !plan) return null
 
-  const { days, sections, dayOptions, pins, points, routes } = plan
+  const { days, sections, dayOptions, pins, points } = plan
+  const mode: TravelMode = trip.travelMode ?? 'transit'
   // Bias place search toward what's already on the map, else the destination.
   const near: LngLat | undefined = points.length ? [points[0].lng, points[0].lat] : trip.center
 
@@ -97,9 +152,32 @@ export function TripPage({ id }: { id: string }) {
             <p className="muted">
               {[trip.destination, formatRange(trip.startDate, trip.endDate)].filter(Boolean).join(' · ')}
             </p>
-            <button className="ghost small map-toggle" onClick={() => setShowMap((s) => !s)}>
-              {showMap ? 'Hide map' : 'Show map'}
-            </button>
+            <div className="trip-tools">
+              <div className="modes" role="radiogroup" aria-label="Getting between stops">
+                <span className="muted">Longer hops by</span>
+                {MODES.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === m.value}
+                    className={`chip ${mode === m.value ? 'on' : ''}`}
+                    onClick={() => void setTravelMode(trip.id, m.value)}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <div className="tool-row">
+                <button className="ghost small map-toggle" onClick={() => setShowMap((s) => !s)}>
+                  {showMap ? 'Hide map' : 'Show map'}
+                </button>
+                <SaveMapOffline points={points} center={trip.center} online={online} />
+                <button className="ghost small" onClick={() => void exportTrips([trip.id])}>
+                  Export trip
+                </button>
+              </div>
+            </div>
           </section>
         )}
       </div>
@@ -125,6 +203,7 @@ export function TripPage({ id }: { id: string }) {
             items={s.items}
             dayOptions={dayOptions}
             pins={pins}
+            legs={legs}
             near={near}
             selectedId={selectedId}
             onSelect={setSelectedId}
@@ -160,21 +239,50 @@ function buildPlan(trip: Trip, items: Item[]) {
 
   const pins: PinLabels = new Map()
   const points: MapPoint[] = []
-  const routes: MapRoute[] = []
+  const hops: Hop[] = []
   for (const s of sections) {
-    const coords: LngLat[] = []
+    let prev: (Spot & { id: string }) | null = null
+    let number = 0
     for (const item of s.items) {
       if (!hasPin(item)) continue
-      const number = coords.length + 1
-      coords.push([item.lng, item.lat])
+      number++
       pins.set(item.id, { number, color: s.color })
       points.push({ id: item.id, lng: item.lng, lat: item.lat, number, color: s.color, title: item.title })
+      const here = { id: item.id, lat: item.lat, lng: item.lng, name: item.title }
+      // Ideas aren't in any order, so only real days get hops between stops.
+      if (s.day && prev) {
+        const mode = legMode(prev, here, trip.travelMode)
+        hops.push({ toId: item.id, a: prev, b: here, mode, key: routeKey(mode, prev, here), color: s.color })
+      }
+      prev = here
     }
-    // Ideas aren't in any order, so only real days get a route line.
-    if (s.day && coords.length > 1) routes.push({ color: s.color, coords })
   }
 
-  return { days, sections, dayOptions, pins, points, routes }
+  return { days, sections, dayOptions, pins, points, hops }
+}
+
+/** Travel time for each hop (the real street route when known, else an estimate) and the map lines. */
+function buildLegs(hops: Hop[], cached: Map<string, CachedRoute> | undefined) {
+  const legs = new Map<string, Leg>()
+  const routes: MapRoute[] = []
+  for (const h of hops) {
+    const route = h.key ? cached?.get(h.key) : undefined
+    const est = estimateLeg(h.a, h.b, h.mode)
+    legs.set(h.toId, {
+      mode: h.mode,
+      from: h.a,
+      to: h.b,
+      distance: route?.distance ?? est.distance,
+      duration: route?.duration ?? est.duration,
+      estimated: !route,
+    })
+    routes.push(
+      route
+        ? { color: h.color, coords: route.coords, dashed: false }
+        : { color: h.color, coords: [[h.a.lng, h.a.lat] as LngLat, [h.b.lng, h.b.lat] as LngLat], dashed: true },
+    )
+  }
+  return { legs, routes }
 }
 
 /** Looks up the destination's location once (while online) so the map can start there. */

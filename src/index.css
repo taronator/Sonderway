@@ -120,7 +120,7 @@ input, select, textarea {
 .stop-title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .stop-time { color: var(--sun); font-variant-numeric: tabular-nums; margin-right: 8px; font-weight: 600; }
 .stop-notes { margin: 4px 0 0; color: var(--muted); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.stop-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.stop-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
 .add-stop {
   width: 100%; background: transparent; color: var(--accent);
@@ -216,3 +216,38 @@ button.link {
   .title-row { grid-template-columns: 1fr; }
   .stop { flex-wrap: wrap; }
 }
+
+/* Trip tools: travel mode, map, export */
+.trip-tools { display: grid; gap: 10px; margin-top: 12px; }
+.modes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.modes .muted { margin-right: 2px; }
+.tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.trip-tools .map-toggle { margin: 0; }
+.save-map { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.save-map-note { flex-basis: 100%; margin: 0; }
+.backup-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 20px; font-size: 14px; }
+
+/* Travel between stops */
+.day-travel { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.leg { list-style: none; margin: -2px 0 -2px 22px; padding-left: 14px; border-left: 2px dotted var(--line); }
+.leg-line {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  background: none; border: 0; padding: 4px 0; color: var(--ink); font: 14px var(--sans); cursor: pointer;
+}
+.leg-line .muted { font-size: 13px; }
+.leg-more { margin-left: auto; font-size: 12px; color: var(--accent); }
+.leg-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 2px 0 8px; font-size: 14px; }
+.leg-links .small-print { margin: 0; flex-basis: 100%; }
+
+/* Reordering */
+.move { display: flex; flex-direction: column; gap: 2px; }
+button.tiny { padding: 0 7px; font-size: 13px; line-height: 1.4; border-radius: 6px; }
+button:disabled { opacity: 0.35; cursor: default; }
+.stop-time.out-of-order { color: var(--sun); }
+.optimize { margin: 0 0 10px; }
+.optimize-preview {
+  background: var(--card); border: 1px solid var(--accent); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px;
+  font-size: 14px;
+}
+.optimize-preview p { margin: 0 0 6px; }
+.optimize-preview ol { margin: 4px 0 8px; padding-left: 22px; }
